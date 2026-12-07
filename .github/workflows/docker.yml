@@ -30,16 +30,3 @@ jobs:
           docker build . --tag ghcr.io/${{ github.repository_owner }}/bar_keep:latest
           docker push ghcr.io/${{ github.repository_owner }}/bar_keep:${VERSION}
           docker push ghcr.io/${{ github.repository_owner }}/bar_keep:latest
-
-  deploy:
-    needs: push-bar-keep-image
-    runs-on: [self-hosted]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: nckslvrmn/docker-compose-deploy@main
-        with:
-          file: compose.yml
-        env:
-          BAR_KEEP_VERSION: ${{ github.ref_name }}
-          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
-          SECRET_KEY_BASE: ${{ secrets.SECRET_KEY_BASE }}

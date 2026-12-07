@@ -10,7 +10,7 @@ services:
     - BRAVE_SEARCH_API_KEY=${BRAVE_SEARCH_API_KEY}
     restart: always
     volumes:
-    - /app/bar_keep:/app/storage:rw
+    - /mnt/ssd/apps/bar_keep:/app/storage:rw
     labels:
     - "traefik.enable=true"
     - "traefik.http.routers.bar_keep.rule=Host(`barkeep.slvr.io`)"
