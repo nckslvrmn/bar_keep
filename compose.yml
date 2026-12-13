@@ -16,8 +16,8 @@ services:
     - "traefik.http.routers.bar_keep.rule=Host(`barkeep.slvr.io`)"
     - "traefik.http.routers.bar_keep.entrypoints=public"
     networks:
-    - traefik
+    - traefik_public
 
 networks:
-  traefik:
+  traefik_public:
     external: true
