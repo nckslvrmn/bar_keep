@@ -15,6 +15,7 @@ services:
     - "traefik.enable=true"
     - "traefik.http.routers.bar_keep.rule=Host(`barkeep.slvr.io`)"
     - "traefik.http.routers.bar_keep.entrypoints=public"
+    - "traefik.http.services.bar_keep.loadbalancer.server.port=3000"
     networks:
     - traefik_public
 
