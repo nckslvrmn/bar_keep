@@ -1,6 +1,16 @@
 require "test_helper"
 
 class ItemTest < ActiveSupport::TestCase
+  test "matching all categories stays in one query" do
+    gin = items(:out_of_stock_gin)
+    gin.categories = [ categories(:spirits), categories(:mixers) ]
+    ids = gin.category_ids
+
+    assert_queries_count(1) do
+      assert_equal [ gin.id ], Item.by_categories(ids, match_all: true).ids
+    end
+  end
+
   test "validates name presence" do
     item = Item.new(quantity: 1, item_type: "Alcohol", user: users(:regular))
     assert_not item.valid?
@@ -42,25 +52,21 @@ class ItemTest < ActiveSupport::TestCase
     assert_not items(:bourbon).needs_restocking?
   end
 
-  test "increment_quantity! increases quantity" do
+  test "adjustments return the count before the change and respect the upper limit" do
     item = items(:bourbon)
-    original = item.quantity
-    item.increment_quantity!(2)
-    assert_equal original + 2, item.reload.quantity
+    item.update!(quantity: Item::MAX_QUANTITY - 1)
+    assert_equal Item::MAX_QUANTITY - 1, item.change_quantity!(delta: 2)
+    assert_equal Item::MAX_QUANTITY, item.reload.quantity
+    assert_not item.update(quantity: Item::MAX_QUANTITY + 1)
   end
 
-  test "increment_quantity! ignores a negative amount" do
+  test "adjustments limit the size of a single change in either direction" do
     item = items(:bourbon)
     original = item.quantity
-    item.increment_quantity!(-99)
-    assert_equal original + 1, item.reload.quantity
-  end
-
-  test "decrement_quantity! ignores a negative amount" do
-    item = items(:bourbon)
-    original = item.quantity
-    item.decrement_quantity!(-99)
-    assert_equal original - 1, item.reload.quantity
+    item.change_quantity!(delta: 10_000)
+    assert_equal original + Item::MAX_QUANTITY_ADJUSTMENT, item.reload.quantity
+    item.change_quantity!(delta: -10_000)
+    assert_equal original, item.reload.quantity
   end
 
   test "quantity adjustments do not lose concurrent writes" do
@@ -68,8 +74,8 @@ class ItemTest < ActiveSupport::TestCase
     item.update!(quantity: 0)
     stale = Item.find(item.id)
 
-    item.increment_quantity!(1)
-    stale.increment_quantity!(1)
+    item.change_quantity!(delta: 1)
+    stale.change_quantity!(delta: 1)
 
     assert_equal 2, item.reload.quantity
   end
@@ -79,17 +85,17 @@ class ItemTest < ActiveSupport::TestCase
     item.update!(updated_at: 1.day.ago)
 
     assert_changes -> { item.reload.updated_at } do
-      item.increment_quantity!
+      item.change_quantity!(delta: 1)
     end
   end
 
-  test "decrement_quantity! decreases quantity but not below zero" do
+  test "a negative delta decreases quantity but not below zero" do
     item = items(:bourbon)
-    item.decrement_quantity!(1)
+    item.change_quantity!(delta: -1)
     assert_equal 2, item.reload.quantity
 
     item.update!(quantity: 1)
-    item.decrement_quantity!(5)
+    item.change_quantity!(delta: -5)
     assert_equal 0, item.reload.quantity
   end
 

@@ -1,36 +1,36 @@
+<% url = item_quantity_path(item, current_filters.merge(origin: local_assigns.fetch(:origin, "detail"))) %>
 <% size = local_assigns.fetch(:size, :sm) %>
-<% button_class = size == :lg ? "btn" : "btn btn-sm" %>
 <% input_class = size == :lg ? "quantity-input fs-4" : "quantity-input" %>
 
 <div id="item_<%= item.id %>_quantity" class="quantity-controls">
   <% if current_user&.guest? %>
     <span class="quantity-value <%= "fs-4" if size == :lg %>"><%= item.quantity %></span>
   <% else %>
-    <%= button_to "-", decrement_item_path(item),
+    <%= button_to "−", url,
         method: :patch,
-        class: "#{button_class} btn-outline-danger",
-        params: { amount: 1 },
+        class: "btn btn-outline-danger",
+        params: { delta: -1 },
         aria: { label: "Remove one #{item.name}" },
-        data: { offline_target: "quantityButton" } %>
+        data: { offline_target: "control" } %>
 
-    <%= form_with url: set_quantity_item_path(item), method: :patch, data: { controller: "auto-submit" } do %>
+    <%= form_with url: url, method: :patch, data: { controller: "auto-submit" } do %>
       <%= number_field_tag :quantity, item.quantity,
-          in: 0..Item::MAX_QUANTITY,
+          id: dom_id(item, :quantity), required: true, in: 0..Item::MAX_QUANTITY,
           class: input_class,
           inputmode: "numeric",
           autocomplete: "off",
           aria: { label: "#{item.name} quantity" },
           data: {
-            offline_target: "quantityButton",
+            offline_target: "control",
             action: "change->auto-submit#submit keydown->auto-submit#revert"
           } %>
     <% end %>
 
-    <%= button_to "+", increment_item_path(item),
+    <%= button_to "+", url,
         method: :patch,
-        class: "#{button_class} btn-outline-success",
-        params: { amount: 1 },
+        class: "btn btn-outline-success",
+        params: { delta: 1 },
         aria: { label: "Add one #{item.name}" },
-        data: { offline_target: "quantityButton" } %>
+        data: { offline_target: "control" } %>
   <% end %>
 </div>

@@ -10,105 +10,95 @@
     </div>
   <% end %>
 
-  <div class="row">
-    <div class="col-md-8">
-      <div class="card">
-        <div class="card-body">
-          <h5 class="card-title">Basic Information</h5>
-
-          <div class="mb-3">
-            <%= form.label :name, class: "form-label" %>
-            <%= form.text_field :name, class: "form-control", required: true %>
-          </div>
-
-          <div class="mb-3" data-controller="category-picker">
-            <%= form.label :category_names, "Categories", class: "form-label" %>
-            <%= form.text_field :category_names,
-                class: "form-control",
-                placeholder: "Enter categories separated by commas (e.g., Spirits, Whiskey, Premium)",
-                data: {
-                  category_picker_target: "field",
-                  action: "input->category-picker#sync"
-                } %>
-            <div class="form-text">New categories are created automatically.</div>
-
-            <% if categories.any? %>
-              <div class="category-suggestions mt-2">
-                <% categories.each do |category| %>
-                  <button type="button"
-                          class="btn btn-sm btn-outline-secondary"
-                          data-category-picker-target="option"
-                          data-category-picker-name-param="<%= category.name %>"
-                          data-action="category-picker#toggle"><%= category.name %></button>
-                <% end %>
-              </div>
-            <% end %>
-          </div>
-
-          <div class="mb-3">
-            <%= form.label :item_type, "Type", class: "form-label" %>
-            <%= form.select :item_type, options_for_select(Item::ITEM_TYPES, item.item_type || Item::ITEM_TYPES.first), {}, class: "form-select", required: true %>
-          </div>
-
-          <div class="row">
-            <div class="col-md-6">
-              <div class="mb-3">
-                <%= form.label :quantity, class: "form-label" %>
-                <%= form.number_field :quantity, class: "form-control", min: 0, required: true, inputmode: "numeric" %>
-              </div>
-            </div>
-
-            <div class="col-md-6">
-              <div class="mb-3">
-                <%= form.label :low_stock_threshold, class: "form-label" %>
-                <%= form.number_field :low_stock_threshold, class: "form-control", min: 0, inputmode: "numeric" %>
-                <div class="form-text">Alert when quantity drops to this level</div>
-              </div>
-            </div>
-          </div>
-
-          <% image_search = BraveImageSearch.enabled? %>
-          <div class="mb-3" <%= tag.attributes(data: { controller: "image-search", image_search_url_value: image_search_items_path }) if image_search %>>
-            <%= form.label :image, "Product Image", class: "form-label" %>
-            <% if item.persisted? && item.image.attached? %>
-              <div class="mb-2">
-                <p>Current image:</p>
-                <div class="rounded p-3 text-center">
-                  <%= optimized_item_image(item, class: "item-image", style: "object-fit: contain;") %>
-                </div>
-                <div class="form-check">
-                  <%= form.check_box :remove_image, class: "form-check-input" %>
-                  <%= form.label :remove_image, "Remove image", class: "form-check-label" %>
-                </div>
-              </div>
-            <% end %>
-            <%= form.file_field :image, class: "form-control", accept: "image/*",
-                data: (image_search ? { image_search_target: "file", action: "change->image-search#clearSelection" } : {}) %>
-
-            <% if image_search %>
-              <div class="input-group mt-2">
-                <input type="search" class="form-control" placeholder="Or search the web for an image"
-                       aria-label="Image search query"
-                       data-image-search-target="query"
-                       data-action="keydown.enter->image-search#search:prevent">
-                <button type="button" class="btn btn-outline-secondary" data-action="image-search#search">Search</button>
-              </div>
-              <div class="form-text" data-image-search-target="status" aria-live="polite"></div>
-              <div class="image-search-results mt-2" data-image-search-target="results"></div>
-              <div data-image-search-target="selection"></div>
-            <% end %>
-          </div>
+  <div class="card item-form">
+    <div class="card-body">
+      <div class="mb-3">
+        <%= form.label :name, class: "form-label" %>
+        <%= form.text_field :name, class: "form-control", required: true, autofocus: item.new_record?,
+              data: (item.new_record? ? { matches_target: "name", action: "input->matches#search" } : {}) %>
+        <% if item.new_record? %>
+          <div data-matches-target="results" aria-live="polite" class="d-flex flex-wrap gap-2 mt-2"></div>
+        <% end %>
+      </div>
+      <div class="d-flex flex-wrap gap-3">
+        <div class="mb-3 item-type">
+          <%= form.label :item_type, "Type", class: "form-label" %>
+          <%= form.select :item_type, options_for_select(Item::ITEM_TYPES, item.item_type || Item::ITEM_TYPES.first), {}, class: "form-select", required: true %>
+        </div>
+        <div class="mb-3 item-count">
+          <%= form.label :quantity, class: "form-label" %>
+          <%= form.number_field :quantity, class: "form-control", in: 0..Item::MAX_QUANTITY, required: true, inputmode: "numeric" %>
         </div>
       </div>
-    </div>
 
-    <div class="col-md-4">
-      <div class="card">
-        <div class="card-body">
-          <h5 class="card-title">Additional Information</h5>
-          <p class="text-muted">Add custom fields like purchase location, notes, etc.</p>
+      <details <%= "open" if item.errors.any? %>>
+        <summary class="py-2">More details</summary>
+        <div class="mb-3" data-controller="category-picker">
+          <%= form.label :category_names, "Categories", class: "form-label" %>
+          <%= form.text_field :category_names,
+              class: "form-control",
+              placeholder: "Enter categories separated by commas (e.g., Spirits, Whiskey, Premium)",
+              data: {
+                category_picker_target: "field",
+                action: "input->category-picker#sync"
+              } %>
+          <div class="form-text">New categories are created automatically.</div>
 
-          <div data-controller="metadata-fields">
+          <% if categories.any? %>
+            <div class="category-suggestions mt-2">
+              <% categories.each do |category| %>
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary"
+                        data-category-picker-target="option"
+                        data-category-picker-name-param="<%= category.name %>"
+                        data-action="category-picker#toggle"><%= category.name %></button>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+
+        <div class="mb-3">
+          <%= form.label :low_stock_threshold, class: "form-label" %>
+          <%= form.number_field :low_stock_threshold, class: "form-control", min: 0, inputmode: "numeric" %>
+          <div class="form-text">Alert when quantity drops to this level</div>
+        </div>
+
+        <% image_search = BraveImageSearch.enabled? %>
+        <div class="mb-3" <%= tag.attributes(data: { controller: "image-search", image_search_url_value: image_search_items_path }) if image_search %>>
+          <%= form.label :image, "Product Image", class: "form-label" %>
+          <% if item.persisted? && item.image.attached? %>
+            <div class="mb-2">
+              <p>Current image:</p>
+              <div class="rounded p-3 text-center">
+                <%= optimized_item_image(item, class: "item-image", style: "object-fit: contain;") %>
+              </div>
+              <div class="form-check">
+                <%= form.check_box :remove_image, class: "form-check-input" %>
+                <%= form.label :remove_image, "Remove image", class: "form-check-label" %>
+              </div>
+            </div>
+          <% end %>
+          <%= form.file_field :image, class: "form-control", accept: "image/*",
+              data: (image_search ? { image_search_target: "file", action: "change->image-search#clearSelection" } : {}) %>
+
+          <% if image_search %>
+            <div class="input-group mt-2">
+              <input type="search" class="form-control" placeholder="Or search the web for an image"
+                     aria-label="Image search query"
+                     data-image-search-target="query"
+                     data-action="keydown.enter->image-search#search:prevent">
+              <button type="button" class="btn btn-outline-secondary" data-action="image-search#search">Search</button>
+            </div>
+            <div class="form-text" data-image-search-target="status" aria-live="polite"></div>
+            <div class="image-search-results mt-2" data-image-search-target="results"></div>
+            <div data-image-search-target="selection"></div>
+          <% end %>
+        </div>
+
+        <h5 class="card-title">Additional Information</h5>
+        <p class="text-muted">Add custom fields like purchase location, notes, etc.</p>
+
+        <div data-controller="metadata-fields">
           <div id="metadata-fields" data-metadata-fields-target="fields">
             <% if metadata.any? %>
               <% metadata.each do |key, value| %>
@@ -162,14 +152,17 @@
               <input type="text" class="form-control">
             </div>
           </template>
-          </div>
         </div>
-      </div>
+      </details>
     </div>
   </div>
 
-  <div class="mt-3">
-    <%= form.submit item.persisted? ? "Update Item" : "Create Item", class: "btn btn-primary" %>
+  <div class="mt-3 d-flex gap-2 flex-wrap">
+    <%= form.submit item.persisted? ? "Update Item" : "Create Item", class: "btn btn-primary", data: { offline_target: "control" } %>
+    <% if item.new_record? %>
+      <%= form.button "Save & Add Another", name: "add_another", value: "1", class: "btn btn-outline-primary",
+            data: { offline_target: "control" } %>
+    <% end %>
     <%= link_to "Cancel", item.persisted? ? item : items_path, class: "btn btn-secondary" %>
   </div>
 <% end %>

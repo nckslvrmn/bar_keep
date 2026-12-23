@@ -1,0 +1,30 @@
+<% if params[:origin] == "inventory" %>
+  <%= turbo_stream.update "out-count", @out_count.to_s %>
+  <% if @refresh_results %>
+    <%= turbo_stream.update "inventory-results", partial: "items/results", method: :morph %>
+    <%= turbo_stream.update "result-count", "#{pluralize(@items.size, "item")} found" %>
+    <%= turbo_stream.update "category-options", partial: "items/category_options" %>
+  <% else %>
+    <%= turbo_stream.replace "item_row_#{@item.id}", partial: "items/item_row",
+          locals: { item: @item, show_owner: false }, method: :morph %>
+  <% end %>
+<% elsif params[:origin] == "detail" %>
+  <%= turbo_stream.replace "item_#{@item.id}_quantity", partial: "items/quantity",
+        locals: { item: @item, size: :lg }, method: :morph %>
+  <%= turbo_stream.update "stock-status", partial: "items/status", locals: { item: @item } %>
+<% end %>
+
+<%= turbo_stream.update "quantity-feedback" do %>
+  <div class="quantity-notice shadow" data-controller="dismissible" data-dismissible-delay-value="8000" data-turbo-temporary>
+    <% if @previous_quantity.nil? %>
+      <span>Couldn't undo. <%= @item.name %> has changed since then.</span>
+    <% else %>
+      <span><%= @item.name %> · <%= @item.quantity %> in stock</span>
+      <% if !params[:expected_quantity] && @previous_quantity != @item.quantity %>
+        <%= button_to "Undo", item_quantity_path(@item, current_filters.merge(origin: params[:origin])),
+              method: :patch, class: "btn btn-link", data: { offline_target: "control" },
+              params: { quantity: @previous_quantity, expected_quantity: @item.quantity } %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

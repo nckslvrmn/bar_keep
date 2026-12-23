@@ -1,197 +1,158 @@
 <% content_for :title, "Inventory" %>
-<div class="container-fluid px-3" data-controller="offline">
+<div class="container-fluid px-3">
   <div class="alert alert-warning d-none mb-3" data-offline-target="banner" role="alert">
     <strong>📵 Offline Mode</strong> - You're viewing cached inventory. Editing is disabled until you're back online.
   </div>
 
   <%= turbo_frame_tag "items", target: "_top" do %>
-  <div class="row">
-    <div class="col-md-3 mb-4">
-      <div class="card">
-        <div class="card-body">
-          <h5 class="card-title">Filter &amp; Sort</h5>
-
-          <%= form_with url: items_path, method: :get, data: {
-                controller: "auto-submit",
-                turbo_frame: "items",
-                turbo_action: "advance"
-              } do %>
-
-            <div class="mb-3">
-              <%= label_tag :sort, "Sort by", class: "form-label" %>
-              <%= select_tag :sort,
-                  options_for_select(Item::SORT_OPTIONS.map { |value, label| [ label, value ] }, params[:sort]),
-                  class: "form-select",
-                  data: { action: "change->auto-submit#submit" } %>
-            </div>
-
-            <div class="mb-3">
-              <%= label_tag :search, "Search", class: "visually-hidden" %>
-              <%= text_field_tag :search, params[:search],
-                  class: "form-control",
-                  placeholder: "Search items...",
-                  autocomplete: "off",
-                  data: { turbo_permanent: true, action: "input->auto-submit#debouncedSubmit" } %>
-            </div>
-
-            <details class="filter-section mb-3" <%= "open" if params[:category_ids].present? %>
-                     data-controller="disclosure" data-action="turbo:before-morph-attribute->disclosure#keepOpenState">
-              <summary class="btn btn-link p-0 text-decoration-none text-start w-100 d-flex justify-content-between align-items-center">
-                <span class="form-label mb-0">Categories</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down" viewBox="0 0 16 16">
-                  <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
-                </svg>
-              </summary>
-              <div>
-                <div class="category-filters mt-2">
-                  <% @categories.each do |category| %>
-                    <% selected = params[:category_ids]&.include?(category.id.to_s) %>
-                    <% count = @category_counts[category.id] %>
-                    <% next unless count || selected %>
-                    <div class="form-check">
-                      <%= check_box_tag "category_ids[]", category.id, selected,
-                          class: "form-check-input",
-                          id: "category_#{category.id}",
-                          data: { action: "change->auto-submit#submit" } %>
-                      <%= label_tag "category_#{category.id}", "#{category.name} (#{count || 0})", class: "form-check-label" %>
+    <div class="row">
+      <aside class="col-md-4 col-lg-3 mb-2">
+        <div class="inventory-filters card">
+          <div class="card-body">
+            <%= form_with url: items_path, method: :get, data: {
+                  controller: "auto-submit",
+                  turbo_frame: "items",
+                  turbo_action: "advance"
+                } do %>
+              <div class="d-flex gap-2">
+                <%= label_tag :search, "Search", class: "visually-hidden" %>
+                <%= search_field_tag :search, params[:search],
+                    class: "form-control",
+                    placeholder: "Search items or categories",
+                    autocomplete: "off",
+                    data: { turbo_permanent: true, action: "input->auto-submit#debouncedSubmit" } %>
+                <button type="button" class="btn btn-outline-secondary" id="filter-toggle"
+                        data-turbo-permanent data-action="auto-submit#toggleFilters"
+                        aria-controls="advanced-filters" aria-expanded="false">Filters</button>
+              </div>
+              <div id="advanced-filters" class="mt-3">
+                <div class="mb-3">
+                  <%= label_tag :sort, "Sort by", class: "form-label" %>
+                  <%= select_tag :sort,
+                      options_for_select(Item::SORT_OPTIONS.map { |value, label| [ label, value ] }, params[:sort]),
+                      class: "form-select",
+                      data: { action: "change->auto-submit#submit" } %>
+                </div>
+                <details class="filter-section mb-3" <%= "open" if params[:category_ids].present? %>
+                         data-controller="disclosure" data-action="turbo:before-morph-attribute->disclosure#keepOpenState">
+                  <summary class="btn btn-link p-0 text-decoration-none text-start w-100 d-flex justify-content-between align-items-center">
+                    <span class="form-label mb-0">Categories</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" class="bi bi-chevron-down" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                    </svg>
+                  </summary>
+                  <div>
+                    <div id="category-options" class="category-filters mt-2">
+                      <%= render "category_options" %>
                     </div>
-                  <% end %>
-                </div>
-                <div class="mt-2">
-                  <div class="form-check form-check-inline">
-                    <%= radio_button_tag :category_match, "any", params[:category_match] != "all",
-                        class: "form-check-input",
-                        data: { action: "change->auto-submit#submit" } %>
-                    <%= label_tag :category_match_any, "Any selected", class: "form-check-label" %>
+                    <div class="mt-2">
+                      <div class="form-check form-check-inline">
+                        <%= radio_button_tag :category_match, "any", params[:category_match] != "all",
+                            class: "form-check-input",
+                            data: { action: "change->auto-submit#submit" } %>
+                        <%= label_tag :category_match_any, "Any selected", class: "form-check-label" %>
+                      </div>
+                      <div class="form-check form-check-inline">
+                        <%= radio_button_tag :category_match, "all", params[:category_match] == "all",
+                            class: "form-check-input",
+                            data: { action: "change->auto-submit#submit" } %>
+                        <%= label_tag :category_match_all, "All selected", class: "form-check-label" %>
+                      </div>
+                    </div>
+                    <small class="form-text text-muted">Select multiple categories to filter</small>
                   </div>
-                  <div class="form-check form-check-inline">
-                    <%= radio_button_tag :category_match, "all", params[:category_match] == "all",
-                        class: "form-check-input",
+                </details>
+
+                <details class="filter-section mb-3" <%= "open" if params[:item_type].present? %>
+                         data-controller="disclosure" data-action="turbo:before-morph-attribute->disclosure#keepOpenState">
+                  <summary class="btn btn-link p-0 text-decoration-none text-start w-100 d-flex justify-content-between align-items-center">
+                    <span class="form-label mb-0">Item Type</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" class="bi bi-chevron-down" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                    </svg>
+                  </summary>
+                  <div>
+                    <%= label_tag :item_type, "Item type", class: "visually-hidden" %>
+                    <%= select_tag :item_type,
+                        options_for_select([ [ "All Types", "" ] ] + Item::ITEM_TYPES.map { |t| [ t, t ] }, params[:item_type]),
+                        class: "form-select mt-2",
                         data: { action: "change->auto-submit#submit" } %>
-                    <%= label_tag :category_match_all, "All selected", class: "form-check-label" %>
                   </div>
-                </div>
-                <small class="form-text text-muted">Select multiple categories to filter</small>
+                </details>
+
+                <details class="filter-section mb-3" <%= "open" if params[:stock_status].present? %>
+                         data-controller="disclosure" data-action="turbo:before-morph-attribute->disclosure#keepOpenState">
+                  <summary class="btn btn-link p-0 text-decoration-none text-start w-100 d-flex justify-content-between align-items-center">
+                    <span class="form-label mb-0">Stock Status</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" class="bi bi-chevron-down" viewBox="0 0 16 16">
+                      <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                    </svg>
+                  </summary>
+                  <div>
+                    <%= label_tag :stock_status, "Stock status", class: "visually-hidden" %>
+                    <%= select_tag :stock_status,
+                        options_for_select([
+                          [ "All Items", "" ],
+                          [ "In Stock", "in_stock" ],
+                          [ "Low Stock", "low_stock" ],
+                          [ "Out of Stock", "out_of_stock" ]
+                        ], params[:stock_status]),
+                        class: "form-select mt-2",
+                        data: { action: "change->auto-submit#submit" } %>
+                  </div>
+                </details>
+
+                <noscript><%= submit_tag "Apply Filters", class: "btn btn-primary w-100 mb-2" %></noscript>
+                <%= link_to "Clear All Filters", items_path,
+                    class: "btn w-100 #{filters_active? ? "btn-accent" : "btn-outline-secondary disabled"}",
+                    aria: { disabled: !filters_active? },
+                    data: { turbo: false } %>
               </div>
-            </details>
-
-            <details class="filter-section mb-3" <%= "open" if params[:item_type].present? %>
-                     data-controller="disclosure" data-action="turbo:before-morph-attribute->disclosure#keepOpenState">
-              <summary class="btn btn-link p-0 text-decoration-none text-start w-100 d-flex justify-content-between align-items-center">
-                <span class="form-label mb-0">Item Type</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down" viewBox="0 0 16 16">
-                  <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
-                </svg>
-              </summary>
-              <div>
-                <%= label_tag :item_type, "Item type", class: "visually-hidden" %>
-                <%= select_tag :item_type,
-                    options_for_select([ [ "All Types", "" ] ] + Item::ITEM_TYPES.map { |t| [ t, t ] }, params[:item_type]),
-                    class: "form-select mt-2",
-                    data: { action: "change->auto-submit#submit" } %>
-              </div>
-            </details>
-
-            <details class="filter-section mb-3" <%= "open" if params[:stock_status].present? %>
-                     data-controller="disclosure" data-action="turbo:before-morph-attribute->disclosure#keepOpenState">
-              <summary class="btn btn-link p-0 text-decoration-none text-start w-100 d-flex justify-content-between align-items-center">
-                <span class="form-label mb-0">Stock Status</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down" viewBox="0 0 16 16">
-                  <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
-                </svg>
-              </summary>
-              <div>
-                <%= label_tag :stock_status, "Stock status", class: "visually-hidden" %>
-                <%= select_tag :stock_status,
-                    options_for_select([
-                      [ "All Items", "" ],
-                      [ "In Stock", "in_stock" ],
-                      [ "Low Stock", "low_stock" ],
-                      [ "Out of Stock", "out_of_stock" ]
-                    ], params[:stock_status]),
-                    class: "form-select mt-2",
-                    data: { action: "change->auto-submit#submit" } %>
-              </div>
-            </details>
-
-            <noscript><%= submit_tag "Apply Filters", class: "btn btn-primary w-100 mb-2" %></noscript>
-          <% end %>
-
-          <%= link_to "Clear All Filters", items_path,
-              class: "btn w-100 #{filters_active? ? "btn-accent" : "btn-outline-secondary disabled"}",
-              aria: { disabled: !filters_active? },
-              data: { turbo: false } %>
-
-          <div class="mt-3 text-center">
-            <small class="text-muted"><%= pluralize(@items.size, "item") %> found</small>
+            <% end %>
           </div>
+        </div>
+      </aside>
+
+      <div class="col-md-8 col-lg-9 inventory-main">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3 inventory-heading">
+          <div>
+            <h1 class="mb-0">Inventory</h1>
+            <small class="text-muted" aria-live="polite" id="result-count"><%= pluralize(@items.size, "item") %> found</small>
+          </div>
+          <div class="d-flex gap-2 flex-wrap align-items-center">
+            <div class="view-toggle btn-group btn-group-sm" role="group" aria-label="List layout" data-controller="view-toggle">
+              <button type="button" class="btn btn-outline-secondary"
+                      data-view-toggle-target="button"
+                      data-view-toggle-view-param="rows"
+                      data-action="view-toggle#select">Rows</button>
+              <button type="button" class="btn btn-outline-secondary"
+                      data-view-toggle-target="button"
+                      data-view-toggle-view-param="cards"
+                      data-action="view-toggle#select">Cards</button>
+            </div>
+
+            <% showing_out_of_stock = params[:stock_status] == "out_of_stock" %>
+            <%= link_to filter_url(stock_status: showing_out_of_stock ? nil : "out_of_stock"),
+                class: "btn #{showing_out_of_stock ? "btn-danger" : "btn-outline-danger"} responsive-btn",
+                data: { turbo_frame: "items", turbo_action: "advance" } do %>
+              <span class="btn-text-mobile"><%= showing_out_of_stock ? "Show All" : "Out of Stock" %></span>
+              <span class="btn-text-desktop"><%= showing_out_of_stock ? "Show All" : "Show Out of Stock" %></span>
+              <span class="ms-1" id="out-count" <%= "hidden" if showing_out_of_stock %>><%= @out_count %></span>
+            <% end %>
+            <% unless current_user&.guest? %>
+              <%= link_to new_item_path, class: "btn btn-success responsive-btn", data: { offline_target: "control" } do %>
+                <span class="btn-text-mobile">Add Item</span>
+                <span class="btn-text-desktop">Add New Item</span>
+              <% end %>
+            <% end %>
+          </div>
+        </div>
+
+        <div id="inventory-results">
+          <%= render "results" %>
         </div>
       </div>
     </div>
-
-    <div class="col-lg-9 col-md-8">
-      <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1>Inventory</h1>
-        <div class="d-flex gap-2 flex-wrap align-items-center">
-          <div class="view-toggle btn-group btn-group-sm" role="group" aria-label="List layout" data-controller="view-toggle">
-            <button type="button" class="btn btn-outline-secondary"
-                    data-view-toggle-target="button"
-                    data-view-toggle-view-param="rows"
-                    data-action="view-toggle#select">Rows</button>
-            <button type="button" class="btn btn-outline-secondary"
-                    data-view-toggle-target="button"
-                    data-view-toggle-view-param="cards"
-                    data-action="view-toggle#select">Cards</button>
-          </div>
-
-          <% showing_out_of_stock = params[:stock_status] == "out_of_stock" %>
-          <%= link_to filter_url(stock_status: showing_out_of_stock ? nil : "out_of_stock"),
-              class: "btn #{showing_out_of_stock ? "btn-danger" : "btn-outline-danger"} responsive-btn",
-              data: { turbo_frame: "items", turbo_action: "advance" } do %>
-            <span class="btn-text-mobile">Out of Stock</span>
-            <span class="btn-text-desktop"><%= showing_out_of_stock ? "Show All" : "Show Out of Stock" %></span>
-          <% end %>
-          <% unless current_user&.guest? %>
-            <%= link_to new_item_path, class: "btn btn-success responsive-btn", data: { offline_target: "addButton" } do %>
-              <span class="btn-text-mobile">Add Item</span>
-              <span class="btn-text-desktop">Add New Item</span>
-            <% end %>
-          <% end %>
-        </div>
-      </div>
-
-      <% if @items.any? %>
-        <div class="items-list <%= "guest-view" if current_user&.guest? %>">
-          <div class="items-header">
-            <div class="header-image">Image</div>
-            <div class="header-name">Name</div>
-            <% if current_user&.guest? %>
-              <div class="header-owner">Owner</div>
-            <% end %>
-            <div class="header-categories">Categories</div>
-            <div class="header-type">Type</div>
-            <div class="header-quantity">Quantity</div>
-            <div class="header-actions">Actions</div>
-          </div>
-
-          <% @items.each do |item| %>
-            <%= render "item_row", item: item, show_owner: current_user&.guest?, show_actions: !current_user&.guest? %>
-          <% end %>
-        </div>
-      <% elsif filters_active? %>
-        <div class="alert alert-info">
-          No items match your filters. <%= link_to "Clear all filters", items_path, class: "alert-link", data: { turbo: false } %>
-        </div>
-      <% else %>
-        <div class="alert alert-info">
-          <% if current_user&.guest? %>
-            No items found.
-          <% else %>
-            No items found. <%= link_to "Add your first item", new_item_path, class: "alert-link" %>
-          <% end %>
-        </div>
-      <% end %>
-    </div>
-  </div>
+    <div id="quantity-feedback" role="status"></div>
   <% end %>
 </div>

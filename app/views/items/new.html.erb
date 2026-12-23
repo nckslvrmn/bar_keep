@@ -1,4 +1,14 @@
 <% content_for :title, "Add Item" %>
 <h1>Add New Item</h1>
 
-<%= render 'form', item: @item, categories: @categories, metadata: @metadata %>
+<% matches = current_user.items.order(:name).pluck(:id, :name).map do |id, name|
+     { name: name, url: item_quantity_path(id, origin: "new", delta: 1) }
+   end %>
+<div data-controller="matches" data-action="turbo:load@document->matches#focus" data-matches-items-value="<%= matches.to_json %>">
+  <div id="quantity-feedback" role="status"></div>
+  <%= form_with url: items_path, method: :patch, data: {
+        matches_target: "increment", action: "turbo:submit-end->matches#added"
+      } do %>
+  <% end %>
+  <%= render "form", item: @item, categories: @categories, metadata: @metadata %>
+</div>

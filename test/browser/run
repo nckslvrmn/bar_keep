@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Requires Playwright on Node's module path. Set CHROME_BIN to use a local Chromium browser.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+work=$(mktemp -d)
+export RAILS_ENV=test BACKUP_DIR="$work/backups" DATABASE_URL="sqlite3:$work/browser.sqlite3"
+bin/rails db:schema:load db:fixtures:load > "$work/setup.log"
+bin/rails server -b 127.0.0.1 -p 4177 -P "$work/rails.pid" > "$work/server.log" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true; wait "$server" || true; rm -rf "$work"' EXIT
+for i in {1..100}; do
+    if grep -q "Listening on" "$work/server.log"; then
+        node test/browser/inventory.cjs
+        exit 0
+    fi
+    kill -0 "$server" 2>/dev/null || break
+    sleep 0.1
+done
+cat "$work/server.log"
+exit 1

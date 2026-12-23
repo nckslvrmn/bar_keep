@@ -1,12 +1,12 @@
 class ItemsController < ApplicationController
-  before_action :set_item, only: [ :show, :edit, :update, :destroy, :increment, :decrement, :set_quantity ]
+  include Inventory
+
+  before_action :set_item, only: [ :show, :edit, :update, :destroy ]
   before_action :load_categories, only: [ :new, :edit, :create, :update ]
-  before_action :restrict_guest_access, only: [ :new, :create, :edit, :update, :destroy, :increment, :decrement, :set_quantity, :image_search ]
+  before_action :restrict_guest_access, only: [ :new, :create, :edit, :update, :destroy, :image_search ]
 
   def index
-    @items = filtered_items.includes(:categories, :user, image_attachment: :blob).sorted_by(params[:sort])
-    @categories = Category.all.order(:name)
-    @category_counts = @items.flat_map(&:category_ids).tally
+    load_inventory
   end
 
   def show
@@ -25,7 +25,11 @@ class ItemsController < ApplicationController
 
     if @item.save
       @item.update_metadata(params[:metadata]) if params[:metadata].present?
-      redirect_to @item, notice: "Item was successfully created."
+      if params[:add_another]
+        redirect_to new_item_path, status: :see_other, notice: "#{@item.name} added."
+      else
+        redirect_to @item, notice: "Item was successfully created."
+      end
     else
       @metadata = submitted_metadata
       render :new, status: :unprocessable_entity
@@ -53,21 +57,6 @@ class ItemsController < ApplicationController
     redirect_to items_url, notice: "Item was successfully destroyed."
   end
 
-  def increment
-    @item.increment_quantity!(params[:amount]&.to_i || 1)
-    redirect_back fallback_location: items_path, status: :see_other
-  end
-
-  def decrement
-    @item.decrement_quantity!(params[:amount]&.to_i || 1)
-    redirect_back fallback_location: items_path, status: :see_other
-  end
-
-  def set_quantity
-    @item.set_quantity!(params[:quantity])
-    redirect_back fallback_location: items_path, status: :see_other
-  end
-
   def image_search
     return head :not_found unless BraveImageSearch.enabled?
 
@@ -79,35 +68,8 @@ class ItemsController < ApplicationController
 
   private
 
-  def filtered_items
-    @filtered_items ||= begin
-      scope = current_user.guest? ? Item.all : current_user.items
-      category_ids = Array(params[:category_ids]).map(&:to_i).select(&:positive?)
-
-      scope.by_categories(category_ids, match_all: params[:category_match] == "all")
-           .by_type(params[:item_type])
-           .by_stock_status(params[:stock_status])
-           .search(params[:search])
-    end
-  end
-
   def set_item
-    # Guest users can view all items, regular users only their own
-    if current_user.guest?
-      @item = Item.find(params[:id])
-    else
-      @item = current_user.items.find(params[:id])
-    end
-  end
-
-  def load_categories
-    @categories = Category.all.order(:name)
-  end
-
-  def restrict_guest_access
-    if current_user.guest?
-      redirect_to items_path, alert: "Guest accounts have read-only access."
-    end
+    @item = visible_items.find(params[:id])
   end
 
   def submitted_metadata

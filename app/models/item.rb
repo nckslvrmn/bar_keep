@@ -4,8 +4,11 @@ class Item < ApplicationRecord
   has_many :item_metadata, dependent: :destroy
   has_one_attached :image
 
+  MAX_QUANTITY_ADJUSTMENT = 999
+  MAX_QUANTITY = 9999
+
   validates :name, presence: true
-  validates :quantity, presence: true, numericality: { greater_than_or_equal_to: 0 }
+  validates :quantity, numericality: { only_integer: true, in: 0..MAX_QUANTITY }
   validates :low_stock_threshold, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
 
   scope :out_of_stock, -> { where(quantity: 0) }
@@ -21,7 +24,7 @@ class Item < ApplicationRecord
                   .where(categories: { id: category_ids })
                   .group("items.id")
                   .having("COUNT(DISTINCT categories.id) = ?", category_ids.length)
-                  .pluck(:id)
+                  .select(:id)
       where(id: item_ids)
     else
       joins(:categories).where(categories: { id: category_ids }).distinct
@@ -56,11 +59,15 @@ class Item < ApplicationRecord
     end
   }
 
-  scope :search, ->(query) { query.present? ? where("items.name LIKE ? ESCAPE '\\'", "%#{sanitize_sql_like(query)}%") : all }
+  scope :search, ->(query) {
+    if query.present?
+      pattern = "%#{sanitize_sql_like(query)}%"
+      matches = Item.joins(:categories).where("categories.name LIKE ? ESCAPE '\\'", pattern)
+      where("items.name LIKE ? ESCAPE '\\'", pattern).or(where(id: matches.select(:id)))
+    end
+  }
 
   ITEM_TYPES = [ "Alcohol", "Liqueur", "Juice", "Syrup", "Ingredient", "Other" ].freeze
-  MAX_QUANTITY_ADJUSTMENT = 999
-  MAX_QUANTITY = 9999
 
   SORT_OPTIONS = {
     "name" => "Name",
@@ -100,16 +107,16 @@ class Item < ApplicationRecord
     item_metadata.reset
   end
 
-  def increment_quantity!(amount = 1)
-    adjust_quantity!(clamp_adjustment(amount))
-  end
+  # Returns the previous count for undo, or nil if someone has since changed it.
+  def change_quantity!(delta: nil, quantity: nil, expected_quantity: nil)
+    with_lock do
+      previous = self.quantity
+      next if expected_quantity && expected_quantity != previous
 
-  def decrement_quantity!(amount = 1)
-    adjust_quantity!(-clamp_adjustment(amount))
-  end
-
-  def set_quantity!(value)
-    update!(quantity: value.to_i.clamp(0, MAX_QUANTITY))
+      target = quantity || previous + delta.clamp(-MAX_QUANTITY_ADJUSTMENT, MAX_QUANTITY_ADJUSTMENT)
+      update!(quantity: target.clamp(0, MAX_QUANTITY))
+      previous
+    end
   end
 
   def out_of_stock?
@@ -159,16 +166,5 @@ class Item < ApplicationRecord
 
     self.categories = @pending_category_names.map { |name| Category.find_or_create_by_name(name) }
     @pending_category_names = nil
-  end
-
-  def clamp_adjustment(amount)
-    amount.to_i.clamp(1, MAX_QUANTITY_ADJUSTMENT)
-  end
-
-  def adjust_quantity!(delta)
-    self.class.where(id: id).update_all([
-      "quantity = MAX(0, quantity + ?), updated_at = ?", delta, Time.current
-    ])
-    reload
   end
 end

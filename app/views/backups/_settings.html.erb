@@ -1,0 +1,27 @@
+<% archives = Backup.archives %>
+<details class="card p-3 mt-3" <%= "open" if params[:backups] == "open" %>>
+  <summary class="fw-semibold">Backups and restore</summary>
+  <div class="mt-3">
+    <p>Each unencrypted ZIP contains all accounts, inventory and original images. Keep a private copy outside this server.</p>
+    <% if Rails.env.production? && ENV["DAILY_BACKUPS"] != "false" %>
+      <p class="text-muted">Automatic backups run daily at midnight UTC. The last seven daily backups are kept.</p>
+    <% end %>
+    <%= button_to "Create and download backup", admin_backups_path, class: "btn btn-primary",
+          form: { data: { turbo: false } }, data: { offline_target: "control" } %>
+    <% if archives.any? %>
+      <h5 class="mt-4">Saved backups</h5>
+      <ul class="list-unstyled">
+        <% archives.each do |path| %>
+          <li class="mb-2">
+            <%= link_to backup_label(path), admin_backup_path(path.basename(".zip")), data: { turbo: false } %>
+            <small class="text-muted"><%= number_to_human_size(path.size) %></small>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <details class="mt-3">
+      <summary>Restore from a backup</summary>
+      <%= render "backups/restore", archives: archives %>
+    </details>
+  </div>
+</details>

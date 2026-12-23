@@ -36,6 +36,13 @@ module Authentication
     current_user&.admin? || false
   end
 
+  def require_admin
+    unless current_user&.admin?
+      flash[:alert] = "You must be an admin to access this page."
+      redirect_to root_path
+    end
+  end
+
   def require_authentication
     unless logged_in?
       # Landing on the root path unauthenticated is the normal entry flow,

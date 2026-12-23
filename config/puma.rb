@@ -36,3 +36,16 @@ plugin :tmp_restart
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
+
+# Run once per production server, including in clustered mode. Each run exits
+# after writing the ZIP so the web workers don't retain the snapshot in memory.
+if ENV["RAILS_ENV"] == "production" && ENV["DAILY_BACKUPS"] != "false"
+  after_booted do
+    Thread.new do
+      loop do
+        success = system("bin/rails", "backups:daily")
+        sleep(success ? 86_400 - Time.now.to_i % 86_400 : 3600)
+      end
+    end
+  end
+end

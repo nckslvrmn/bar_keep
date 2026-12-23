@@ -4,7 +4,7 @@ class SessionTest < ActiveSupport::TestCase
   test "generates session token on create" do
     session = users(:regular).sessions.create!
     assert_not_nil session.session_token
-    assert session.session_token.length > 20
+    assert_equal 44, session.session_token.length
   end
 
   test "sets expiration on create" do

@@ -61,3 +61,9 @@ jobs:
         env:
           RAILS_ENV: test
         run: bin/rails test
+
+      - name: Run inventory browser checks
+        run: |
+          npm install --prefix "$RUNNER_TEMP" playwright@1.66.1
+          "$RUNNER_TEMP/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/node_modules" test/browser/run

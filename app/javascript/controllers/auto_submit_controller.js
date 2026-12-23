@@ -7,6 +7,11 @@ export default class extends Controller {
         clearTimeout(this.timeout)
     }
 
+    toggleFilters({ currentTarget }) {
+        const open = currentTarget.getAttribute("aria-expanded") === "true"
+        currentTarget.setAttribute("aria-expanded", !open)
+    }
+
     submit() {
         clearTimeout(this.timeout)
         this.element.requestSubmit()

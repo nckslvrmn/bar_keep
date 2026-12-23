@@ -4,48 +4,34 @@ export default class extends Controller {
     static targets = ["icon"]
 
     connect() {
-        this.abortController = new AbortController()
-        this.updateIcon()
-
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
-            if (!localStorage.getItem('theme')) {
-                this.apply(event.matches ? 'dark' : 'light')
-            }
-        }, { signal: this.abortController.signal })
+        this.preference = window.matchMedia("(prefers-color-scheme: dark)")
+        this.preference.addEventListener("change", this.followSystem)
+        this.sync()
     }
 
     disconnect() {
-        this.abortController.abort()
+        this.preference.removeEventListener("change", this.followSystem)
+    }
+
+    followSystem = ({ matches }) => {
+        if (!localStorage.getItem("theme")) this.apply(matches ? "dark" : "light")
     }
 
     toggle() {
-        const currentTheme = document.documentElement.getAttribute('data-bs-theme')
-        const newTheme = currentTheme === 'dark' ? 'light' : 'dark'
-
-        localStorage.setItem('theme', newTheme)
-        this.apply(newTheme)
+        const theme = document.documentElement.dataset.bsTheme === "dark" ? "light" : "dark"
+        localStorage.setItem("theme", theme)
+        this.apply(theme)
     }
 
     apply(theme) {
-        document.documentElement.setAttribute('data-bs-theme', theme)
-        this.updateThemeColor()
-        this.updateIcon()
+        document.documentElement.dataset.bsTheme = theme
+        this.sync()
     }
 
-    updateThemeColor() {
-        const meta = document.querySelector('meta[name="theme-color"]')
-        const color = getComputedStyle(document.documentElement).getPropertyValue('--navbar-bg').trim()
-
-        if (meta && color) {
-            meta.content = color
-        }
-    }
-
-    updateIcon() {
-        const theme = document.documentElement.getAttribute('data-bs-theme')
-
-        if (this.hasIconTarget) {
-            this.iconTarget.textContent = theme === 'dark' ? '☀️' : '🌙'
-        }
+    sync() {
+        const root = document.documentElement
+        this.iconTarget.textContent = root.dataset.bsTheme === "dark" ? "☀️" : "🌙"
+        document.querySelector('meta[name="theme-color"]').content =
+            getComputedStyle(root).getPropertyValue("--navbar-bg").trim()
     }
 }

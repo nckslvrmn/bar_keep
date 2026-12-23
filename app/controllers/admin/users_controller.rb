@@ -93,11 +93,4 @@ class Admin::UsersController < ApplicationController
 
     user.save
   end
-
-  def require_admin
-    unless current_user&.admin?
-      flash[:alert] = "You must be an admin to access this page."
-      redirect_to root_path
-    end
-  end
 end

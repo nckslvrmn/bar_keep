@@ -52,10 +52,33 @@ class ItemFilteringTest < ActionDispatch::IntegrationTest
 
   test "row controls name the item they act on" do
     get items_path
-    assert_select "a[aria-label='Edit Buffalo Trace']"
-    assert_select "form[data-turbo-confirm] button[aria-label='Delete Buffalo Trace']"
+    assert_select ".item-row form[data-turbo-confirm]", false
+    assert_select ".item-row a[href=?]", edit_item_path(items(:bourbon)), false
+    assert_select ".item-row a[href=?]", item_path(items(:bourbon)), text: "Buffalo Trace"
     assert_select "button[aria-label='Add one Buffalo Trace']"
     assert_select "button[aria-label='Remove one Buffalo Trace']"
+
+    get item_path(items(:bourbon))
+    assert_select "a[href=?]", edit_item_path(items(:bourbon)), text: "Edit"
+    assert_select "form[data-turbo-confirm] button", text: "Delete"
+  end
+
+  test "category search combines with other categories without duplicates" do
+    get items_path, params: { search: "spir", category_ids: [ categories(:mixers).id ] }
+    assert_select ".item-name-cell a", count: 1, text: "Hendricks Gin"
+    assert_select "#out-count", text: "1"
+
+    get items_path, params: { search: "syrup" }
+    assert_select "#out-count", text: "0"
+
+    get items_path, params: { search: "s" }
+    assert_select ".item-row", count: 3
+  end
+
+  test "the shortcut count ignores the current stock filter" do
+    get items_path, params: { stock_status: "in_stock", search: "spirits" }
+    assert_select "#out-count", text: "1"
+    assert_select ".item-row", count: 1
   end
 
   test "sorts by name by default" do

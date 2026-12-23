@@ -1,45 +1,28 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["banner", "editButton", "deleteButton", "quantityButton", "addButton"]
+    static targets = ["banner", "control"]
 
-  connect() {
-    this.abortController = new AbortController()
-    this.updateOnlineStatus()
-
-    window.addEventListener('online', () => this.updateOnlineStatus(), { signal: this.abortController.signal })
-    window.addEventListener('offline', () => this.updateOnlineStatus(), { signal: this.abortController.signal })
-  }
-
-  disconnect() {
-    this.abortController.abort()
-  }
-
-  editButtonTargetConnected(button) { this.updateButtonState(button, navigator.onLine) }
-  deleteButtonTargetConnected(button) { this.updateButtonState(button, navigator.onLine) }
-  quantityButtonTargetConnected(button) { this.updateButtonState(button, navigator.onLine) }
-  addButtonTargetConnected(button) { this.updateButtonState(button, navigator.onLine) }
-
-  updateOnlineStatus() {
-    const isOnline = navigator.onLine
-
-    if (this.hasBannerTarget) {
-      this.bannerTarget.classList.toggle('d-none', isOnline)
+    connect() {
+        this.update()
     }
 
-    const buttons = [
-      ...this.editButtonTargets,
-      ...this.deleteButtonTargets,
-      ...this.quantityButtonTargets,
-      ...this.addButtonTargets
-    ]
+    update() {
+        for (const banner of this.bannerTargets) banner.classList.toggle("d-none", navigator.onLine)
+        for (const control of this.controlTargets) this.updateControl(control)
+    }
 
-    buttons.forEach(button => this.updateButtonState(button, isOnline))
-  }
+    // Turbo can insert controls after the page went offline.
+    controlTargetConnected(control) {
+        this.updateControl(control)
+    }
 
-  updateButtonState(button, isOnline) {
-    button.disabled = !isOnline
-    button.classList.toggle('opacity-50', !isOnline)
-    button.title = isOnline ? '' : 'Unavailable offline'
-  }
+    updateControl(control) {
+        const offline = !navigator.onLine
+        if (control instanceof HTMLAnchorElement) control.inert = offline
+        else control.disabled = offline
+
+        control.classList.toggle("opacity-50", offline)
+        control.title = offline ? "Unavailable offline" : ""
+    }
 }

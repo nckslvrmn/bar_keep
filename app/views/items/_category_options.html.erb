@@ -1,0 +1,12 @@
+<% @categories.each do |category| %>
+  <% selected = params[:category_ids]&.include?(category.id.to_s) %>
+  <% count = @category_counts[category.id] %>
+  <% next unless count || selected %>
+  <div class="form-check">
+    <%= check_box_tag "category_ids[]", category.id, selected,
+        class: "form-check-input",
+        id: "category_#{category.id}",
+        data: { action: "change->auto-submit#submit" } %>
+    <%= label_tag "category_#{category.id}", "#{category.name} (#{count || 0})", class: "form-check-label" %>
+  </div>
+<% end %>

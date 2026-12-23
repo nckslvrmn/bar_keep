@@ -25,6 +25,10 @@ Rails.application.routes.draw do
 
   # Admin routes
   namespace :admin do
+    resources :backups, only: [ :create, :show ] do
+      post :restore, on: :collection
+    end
+
     resources :users do
       member do
         patch :toggle_admin
@@ -39,10 +43,6 @@ Rails.application.routes.draw do
   resources :items do
     get :image_search, on: :collection
 
-    member do
-      patch :increment
-      patch :decrement
-      patch :set_quantity
-    end
+    resource :quantity, only: :update, module: :items
   end
 end

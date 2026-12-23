@@ -80,51 +80,6 @@ class ItemsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to items_url
   end
 
-  test "increment quantity" do
-    item = items(:bourbon)
-    original = item.quantity
-    patch increment_item_path(item), params: { amount: 2 }
-    assert_equal original + 2, item.reload.quantity
-  end
-
-  test "decrement quantity" do
-    item = items(:bourbon)
-    original = item.quantity
-    patch decrement_item_path(item)
-    assert_equal original - 1, item.reload.quantity
-  end
-
-  test "set_quantity sets an absolute value" do
-    item = items(:bourbon)
-    patch set_quantity_item_path(item), params: { quantity: 24 }
-    assert_equal 24, item.reload.quantity
-  end
-
-  test "set_quantity clamps out of range values" do
-    item = items(:bourbon)
-
-    patch set_quantity_item_path(item), params: { quantity: -5 }
-    assert_equal 0, item.reload.quantity
-
-    patch set_quantity_item_path(item), params: { quantity: 999_999 }
-    assert_equal Item::MAX_QUANTITY, item.reload.quantity
-  end
-
-  test "quantity changes redirect back to the referring page" do
-    item = items(:bourbon)
-    referer = items_path(sort: "quantity")
-
-    patch set_quantity_item_path(item), params: { quantity: 7 }, headers: { "Referer" => referer }
-    assert_redirected_to referer
-    assert_response :see_other
-
-    patch increment_item_path(item), headers: { "Referer" => referer }
-    assert_redirected_to referer
-
-    patch decrement_item_path(item), headers: { "Referer" => referer }
-    assert_redirected_to referer
-  end
-
   test "pages refresh by morphing so quantity changes keep scroll position" do
     get items_path
     assert_select "meta[name='turbo-refresh-method'][content='morph']"

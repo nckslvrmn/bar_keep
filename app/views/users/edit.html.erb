@@ -60,6 +60,10 @@
     </div>
   </div>
 
+  <% if admin? %>
+    <%= render "backups/settings" %>
+  <% end %>
+
   <div class="mt-3">
     <%= link_to "← Back to Inventory", root_path, class: "btn btn-secondary" %>
   </div>

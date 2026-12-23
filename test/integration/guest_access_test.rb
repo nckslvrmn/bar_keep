@@ -51,7 +51,7 @@ class GuestAccessTest < ActionDispatch::IntegrationTest
 
   test "guest cannot set a quantity directly" do
     original = items(:bourbon).quantity
-    patch set_quantity_item_path(items(:bourbon)), params: { quantity: 99 }
+    patch item_quantity_path(items(:bourbon)), params: { quantity: 99 }
     assert_equal original, items(:bourbon).reload.quantity
     assert_redirected_to items_path
   end
@@ -64,7 +64,7 @@ class GuestAccessTest < ActionDispatch::IntegrationTest
 
   test "guest cannot increment quantity" do
     original = items(:bourbon).quantity
-    patch increment_item_path(items(:bourbon))
+    patch item_quantity_path(items(:bourbon)), params: { delta: 1 }
     assert_equal original, items(:bourbon).reload.quantity
   end
 

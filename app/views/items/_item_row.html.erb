@@ -1,19 +1,13 @@
-<% stock_classes = [] %>
-<% stock_classes << 'out-of-stock' if item.out_of_stock? %>
-<% stock_classes << 'low-stock' if item.low_stock? %>
-<% stock_class_string = stock_classes.join(' ') %>
-
-<div id="item_row_<%= item.id %>" class="item-row <%= stock_class_string %>">
-
+<div id="item_row_<%= item.id %>" class="<%= class_names("item-row", "out-of-stock": item.out_of_stock?, "low-stock": item.low_stock?) %>">
   <div class="item-image-cell">
     <%= item_thumbnail(item) %>
   </div>
 
   <div class="item-name-cell">
-    <%= link_to item.name, item, class: "text-decoration-none", title: item.name %>
+    <%= link_to item.name, item, class: "text-decoration-none stretched-link", title: item.name, data: { turbo_prefetch: false } %>
   </div>
 
-  <% if defined?(show_owner) && show_owner %>
+  <% if show_owner %>
     <div class="item-owner-cell">
       <span class="text-muted"><%= item.user&.username || "Unknown" %></span>
     </div>
@@ -27,20 +21,12 @@
 
   <div class="item-type-cell">
     <%= item.item_type %>
+    <% if item.needs_restocking? %>
+      <span class="stock-label"><%= item.out_of_stock? ? "Out of stock" : "Low stock" %></span>
+    <% end %>
   </div>
 
   <div class="item-quantity-cell">
-    <%= render "items/quantity", item: item %>
-  </div>
-
-  <div class="item-actions-cell">
-    <div class="action-buttons">
-      <%= link_to "View", item, class: "btn btn-info", aria: { label: "View #{item.name}" } %>
-      <% unless defined?(show_actions) && show_actions == false %>
-        <%= link_to "Edit", edit_item_path(item), class: "btn btn-warning", aria: { label: "Edit #{item.name}" }, data: { offline_target: "editButton" } %>
-        <%= button_to "Delete", item, method: :delete, class: "btn btn-danger", aria: { label: "Delete #{item.name}" },
-            form: { data: { turbo_confirm: "Delete #{item.name}?" } }, data: { offline_target: "deleteButton" } %>
-      <% end %>
-    </div>
+    <%= render "items/quantity", item: item, origin: "inventory" %>
   </div>
 </div>

@@ -1,0 +1,7 @@
+<% if item.out_of_stock? %>
+  <span class="badge bg-danger">Out of Stock</span>
+<% elsif item.low_stock? %>
+  <span class="badge bg-warning">Low Stock</span>
+<% else %>
+  <span class="badge bg-success">In Stock</span>
+<% end %>

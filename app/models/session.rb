@@ -1,7 +1,7 @@
 class Session < ApplicationRecord
   belongs_to :user
 
-  before_create :generate_session_token
+  has_secure_token :session_token, length: 44, on: :create
   before_create :set_expiration
   after_create :cleanup_expired_sessions
 
@@ -18,10 +18,6 @@ class Session < ApplicationRecord
   end
 
   private
-
-  def generate_session_token
-    self.session_token = SecureRandom.urlsafe_base64(32)
-  end
 
   def set_expiration
     self.expires_at = 30.days.from_now

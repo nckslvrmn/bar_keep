@@ -39,17 +39,13 @@
         const theme = localStorage.getItem('theme') || (prefersDark ? 'dark' : 'light');
         document.documentElement.setAttribute('data-bs-theme', theme);
 
-        const meta = document.querySelector('meta[name="theme-color"]');
-        const color = getComputedStyle(document.documentElement).getPropertyValue('--navbar-bg').trim();
-        if (meta && color) meta.content = color;
-
         const view = localStorage.getItem('itemsView');
         if (view) document.documentElement.setAttribute('data-items-view', view);
       })();
     <% end %>
   </head>
 
-  <body>
+  <body data-controller="offline" data-action="online@window->offline#update offline@window->offline#update">
     <nav class="navbar navbar-expand-lg">
       <div class="container-fluid">
         <%= link_to "Bar Keep 🍸", root_path, class: "navbar-brand" %>
@@ -67,7 +63,7 @@
               </li>
             <% end %>
             <li class="nav-item">
-              <button class="theme-toggle nav-link" data-controller="theme" data-action="click->theme#toggle">
+              <button class="theme-toggle nav-link" data-controller="theme" aria-label="Toggle theme" data-action="click->theme#toggle turbo:load@document->theme#sync">
                 <span data-theme-target="icon">🌙</span>
               </button>
             </li>
