@@ -598,7 +598,7 @@ turbo-frame#items {
     grid-template-areas: "name quantity" "owner quantity" "type quantity";
   }
 
-  .item-image-cell { display: none; }
+  .item-image-cell:has(.item-icon) { display: none; }
 }
 
 @container results (width < 17rem) {
@@ -608,6 +608,38 @@ turbo-frame#items {
   }
 
   .item-quantity-cell { justify-self: center; margin-block-start: 0.5rem; }
+}
+
+/* Give bottles the full height of the row without enlarging placeholder icons. */
+@container results (width < 34rem) {
+  .item-row:has(.item-thumbnail img) {
+    grid-template-columns: clamp(6rem, 32cqi, 8rem) minmax(0, 1fr);
+    grid-template-areas:
+      "image name"
+      "image owner"
+      "image type"
+      "image categories"
+      "image quantity";
+    grid-template-rows: 1fr auto auto auto 1fr;
+    column-gap: 0.75rem;
+
+    .item-thumbnail { aspect-ratio: 4 / 5; }
+    .item-name-cell { align-self: end; }
+    .item-quantity-cell { place-self: start; margin-block-start: 0.5rem; }
+  }
+}
+
+@container results (width < 17.5rem) {
+  .item-row:has(.item-thumbnail img) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "image" "name" "owner" "type" "quantity";
+    grid-template-rows: auto;
+    justify-items: center;
+    text-align: center;
+
+    .item-image-cell { width: 6rem; margin-block-end: 0.5rem; }
+    .item-quantity-cell { justify-self: center; }
+  }
 }
 
 @container results (width >= 34rem) {

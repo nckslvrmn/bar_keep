@@ -14,6 +14,14 @@ async function checkScaling(page, widths) {
                 const errors = []
                 if (root.scrollWidth > root.clientWidth) errors.push("horizontal scrolling")
 
+                if (innerWidth <= 480) {
+                    for (const photo of document.querySelectorAll(".item-thumbnail img")) {
+                        const rect = photo.getBoundingClientRect()
+                        const rem = parseFloat(getComputedStyle(root).fontSize)
+                        if (rect.width < 6 * rem || rect.height < 7.5 * rem) errors.push("small item photo")
+                    }
+                }
+
                 const minimum = 44 * percent / 100
                 for (const button of document.querySelectorAll(".quantity-controls button")) {
                     const rect = button.getBoundingClientRect()
@@ -93,6 +101,7 @@ async function checkInventory(page) {
     await page.click("summary")
     await checkScaling(page, [320, 375, 1280])
     await page.fill("#item_category_names", "Citrus")
+    await page.setInputFiles("#item_image", "public/icon-512.png")
     await page.click("[name=add_another]")
     await page.getByText(name + " added.").waitFor()
     assert.equal(await page.inputValue("#item_name"), "")
@@ -118,6 +127,8 @@ async function checkInventory(page) {
 
     await page.goto("/items?search=Citrus")
     await page.getByText(name, { exact: true }).waitFor()
+    await page.locator(".item-thumbnail img").evaluate(image => image.decode())
+    await checkScaling(page, [320, 375, 390, 430, 480])
     assert(await filters.isVisible())
     await page.getByText("Cards", { exact: true }).click()
     await page.waitForSelector("html[data-items-view=cards]")
