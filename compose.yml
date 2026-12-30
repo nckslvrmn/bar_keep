@@ -11,6 +11,7 @@ services:
     restart: always
     volumes:
     - /mnt/ssd/apps/bar_keep:/app/storage:rw
+    - /mnt/ssd/backups/bar_keep:/app/storage/backups:rw
     labels:
     - "traefik.enable=true"
     - "traefik.http.routers.bar_keep.rule=Host(`barkeep.slvr.io`)"
